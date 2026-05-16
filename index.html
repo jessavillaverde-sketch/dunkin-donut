@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Dunkin' POS with Printable Data Analytics</title>
+    <style>
+        :root {
+            --dunkin-orange: #ff6719;
+            --dunkin-pink: #da1884;
+            --dunkin-blue: #007bff;
+            --green: #198754;
+            --red: #dc3545;
+            --yellow: #ffc107;
+            --bg: #f8f9fa;
+            --text: #333;
+            --border: #dddddd;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        header {
+            background: #fff;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid var(--dunkin-orange);
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .brand {
+            font-weight: 900;
+            font-size: 1.5rem;
+            color: var(--dunkin-orange);
+        }
+
+        .brand span { color: var(--dunkin-pink); }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            height: calc(100vh - 72px);
+        }
+
+        .main-container.admin-mode { grid-template-columns: 1fr; }
+
+        .menu-section {
+            padding: 1rem;
+            overflow-y: auto;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            position: sticky;
+            top: 0;
+            background: var(--bg);
+            z-index: 10;
+            padding-bottom: 10px;
+        }
+
+        .tab-btn, .btn-pay, .btn-new, .btn-small, .btn-print {
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .tab-btn {
+            padding: 16px;
+            background: #ddd;
+            flex: 1;
+            font-size: 1rem;
+        }
+
+        .tab-btn.active {
+            background: var(--dunkin-pink);
+            color: white;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+            gap: 14px;
+        }
+
+        .product-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.06);
+            cursor: pointer;
+        }
+
+        .product-img {
+            width: 100%;
+            height: 95px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            background: #f1f1f1;
+        }
+
+        .product-name {
+            font-weight: 800;
+            min-height: 38px;
+        }
+
+        .price {
+            color: var(--dunkin-pink);
+            font-size: 1.1rem;
+            font-weight: 900;
+            margin: 6px 0;
+        }
+
+        .stock-low { color: var(--red); font-weight: 800; }
+        .stock-ok { color: #666; }
+
+        .cart-sidebar {
+            background: white;
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            overflow: hidden;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 10px;
+            padding-right: 5px;
+        }
+
+        .cart-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .cart-actions {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .payment-box {
+            background:#fff5f8;
+            padding:15px;
+            border-radius:12px;
+            border: 1px solid #fce4ec;
+            margin-bottom: 10px;
+        }
+
+        .payment-row {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:10px;
+            margin:10px 0;
+        }
+
+        input, select {
+            padding: 11px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            width: 100%;
+            font-size: .95rem;
+        }
+
+        input[type="number"] { text-align: right; }
+
+        .btn-pay {
+            background: var(--dunkin-orange);
+            color: white;
+            padding: 16px;
+            width: 100%;
+            font-size: 1.05rem;
+            margin-top: 7px;
+        }
+
+        .btn-print {
+            background: var(--green);
+            color: white;
+            padding: 14px;
+            width: 100%;
+            font-size: 1rem;
+            margin-top: 7px;
+            display: none;
+        }
+
+        .btn-new {
+            background: var(--dunkin-blue);
+            color: white;
+            padding: 10px 14px;
+        }
+
+        .btn-small {
+            padding: 7px 11px;
+            background: #e9ecef;
+        }
+
+        .btn-danger { background: var(--red); color: #fff; }
+        .btn-green { background: var(--green); color: white; }
+        .btn-orange { background: var(--dunkin-orange); color: white; }
+
+        #loginOverlay {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, var(--dunkin-orange), var(--dunkin-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        .login-box {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            width: 340px;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,.20);
+        }
+
+        .login-box input {
+            margin: 8px 0;
+            text-align: left;
+        }
+
+        #adminDashboard {
+            display: none;
+            max-width: 1300px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 10px;
+        }
+
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .report-header h2 {
+            color: var(--dunkin-pink);
+            margin: 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(160px, 1fr));
+            gap: 15px;
+            margin-bottom: 18px;
+        }
+
+        .stat-card {
+            padding: 18px;
+            border-radius: 16px;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+        }
+
+        .stat-card small {
+            display: block;
+            opacity: .9;
+            margin-bottom: 5px;
+        }
+
+        .stat-card span {
+            font-size: 1.8rem;
+            font-weight: 900;
+        }
+
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+            margin-bottom: 18px;
+        }
+
+        .panel h3 { margin-top: 0; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+
+        th { background: #f8f9fa; }
+
+        .mini-img {
+            width: 45px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #eee;
+        }
+
+        .low-stock-alert {
+            background: #fff3cd;
+            border-left: 6px solid var(--yellow);
+            color: #664d03;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: none;
+            font-weight: 700;
+        }
+
+        .graph-wrap { margin: 12px 0 20px; }
+
+        .bar-row {
+            display: grid;
+            grid-template-columns: 150px 1fr 50px;
+            gap: 10px;
+            align-items: center;
+            margin: 10px 0;
+            font-size: .9rem;
+        }
+
+        .bar-bg {
+            background: #ececec;
+            height: 24px;
+            border-radius: 50px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+            border-radius: 50px;
+            transition: width .4s ease;
+        }
+
+        .bar.inventory { background: var(--dunkin-orange); }
+        .bar.sales { background: var(--dunkin-pink); }
+
+
+        .pie-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            margin: 12px 0 20px;
+        }
+
+        .pie-chart {
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            background: conic-gradient(#ddd 0deg, #ddd 360deg);
+            border: 8px solid #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+
+        .pie-legend {
+            width: 100%;
+            font-size: .88rem;
+        }
+
+        .legend-row {
+            display: grid;
+            grid-template-columns: 14px 1fr auto;
+            gap: 8px;
+            align-items: center;
+            margin: 6px 0;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+        }
+
+        .pareto-row {
+            display: grid;
+            grid-template-columns: 135px 1fr 75px;
+            gap: 10px;
+            align-items: center;
+            margin: 10px 0;
+            font-size: .9rem;
+        }
+
+        .pareto-bg {
+            background: #ececec;
+            height: 26px;
+            border-radius: 50px;
+            overflow: hidden;
+        }
+
+        .pareto-bar {
+            height: 100%;
+            background: var(--dunkin-pink);
+            border-radius: 50px;
+        }
+
+        .pareto-percent {
+            font-weight: 800;
+            color: var(--dunkin-orange);
+        }
+
+        .sales-history {
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .receipt {
+            white-space: pre-line;
+            background: #fff;
+            border: 1px dashed #bbb;
+            border-radius: 10px;
+            padding: 10px;
+            font-family: monospace;
+            display: none;
+            margin-top: 10px;
+            font-size: .9rem;
+        }
+
+        @media (max-width: 950px) {
+            body { overflow: auto; }
+
+            .main-container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .cart-sidebar {
+                border-left: none;
+                border-top: 2px solid var(--dunkin-orange);
+                min-height: 430px;
+            }
+
+            .admin-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .form-grid { grid-template-columns: 1fr 1fr; }
+
+            button, .product-card, input, select { min-height: 44px; }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .tabs { flex-wrap: wrap; }
+            .stats-grid, .form-grid { grid-template-columns: 1fr; }
+
+            .bar-row {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+        }
+
+        @media print {
+            body.print-receipt * { visibility: hidden; }
+
+            body.print-receipt #receiptBox,
+            body.print-receipt #receiptBox * {
+                visibility: visible;
+            }
+
+            body.print-receipt #receiptBox {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 80mm;
+                border: none;
+                font-size: 12px;
+                padding: 10px;
+            }
+
+            body.print-report * { visibility: hidden; }
+
+            body.print-report #adminDashboard,
+            body.print-report #adminDashboard * {
+                visibility: visible;
+            }
+
+            body.print-report #adminDashboard {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                max-width: 100%;
+                padding: 10px;
+                background: white;
+            }
+
+            body.print-report header,
+            body.print-report #loginOverlay,
+            body.print-report #cashierMenu,
+            body.print-report #cartSection,
+            body.print-report #printReportBtn,
+            body.print-report .form-grid,
+            body.print-report input,
+            body.print-report button {
+                display: none !important;
+            }
+
+            body.print-report .admin-grid,
+            body.print-report .stats-grid {
+                display: block !important;
+            }
+
+            body.print-report .panel,
+            body.print-report .stat-card {
+                box-shadow: none !important;
+                border: 1px solid #ddd;
+                page-break-inside: avoid;
+                color: black !important;
+                background: white !important;
+                margin-bottom: 12px;
+            }
+
+            body.print-report .stat-card span,
+            body.print-report h2,
+            body.print-report h3 {
+                color: black !important;
+            }
+
+            body.print-report table {
+                font-size: 11px;
+            }
+
+            body.print-report .bar.inventory,
+            body.print-report .bar.sales,
+            body.print-report .pie-chart,
+            body.print-report .legend-color,
+            body.print-report .pareto-bar {
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2 style="color:var(--dunkin-pink); margin-bottom: 4px;">Dunkin' POS Login</h2>
+        <p style="margin-top:0; color:#666;">Point of Sale with Data Analytics</p>
+
+        <input type="text" id="username" placeholder="Username" autocomplete="off">
+        <input type="password" id="password" placeholder="Password" autocomplete="off">
+
+        <button class="btn-pay" onclick="login()">LOGIN</button>
+        <div style="font-size:.82rem;color:#777;margin-top:10px;">Username: admin or cashier | Password: any</div>
+    </div>
+</div>
+
+<header>
+    <div class="brand">DUNKIN' <span>POS</span></div>
+    <div class="header-actions">
+        <span id="userDisplay" style="font-weight:bold"></span>
+        <button class="btn-small btn-danger" onclick="logout()">Logout</button>
+    </div>
+</header>
+
+<div class="main-container" id="mainContainer">
+    <section class="menu-section">
+        <div id="cashierMenu">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="showTab('donuts')">Donuts</button>
+                <button class="tab-btn" onclick="showTab('beverages')">Beverages</button>
+                <button class="tab-btn" onclick="showTab('bundles')">Bundles</button>
+            </div>
+            <div id="productGrid" class="grid"></div>
+        </div>
+
+        <div id="adminDashboard">
+            <div class="report-header">
+                <div>
+                    <h2>Data Analytics Report</h2>
+                    <small id="reportDate" style="color:#666;"></small>
+                </div>
+                <button id="printReportBtn" class="btn-new btn-green" onclick="printAnalyticsReport()">PRINT DATA ANALYTICS REPORT</button>
+            </div>
+
+            <div id="lowStockAlert" class="low-stock-alert"></div>
+
+            <div class="stats-grid">
+                <div class="stat-card" style="background: var(--dunkin-orange);">
+                    <small>Total Sales</small>
+                    ₱<span id="salesDisplay">0</span>
+                </div>
+                <div class="stat-card" style="background: var(--dunkin-pink);">
+                    <small>Total Orders</small>
+                    <span id="ordersDisplay">0</span>
+                </div>
+                <div class="stat-card" style="background: var(--green);">
+                    <small>Total Items Sold</small>
+                    <span id="itemsSoldDisplay">0</span>
+                </div>
+                <div class="stat-card" style="background: var(--dunkin-blue);">
+                    <small>Low Stock Items</small>
+                    <span id="lowStockDisplay">0</span>
+                </div>
+            </div>
+
+            <div class="admin-grid">
+                <div>
+                    <div class="panel">
+                        <h3>Add Product</h3>
+                        <p style="font-size:.85rem;color:#666;">Added products will always appear in POS menu, inventory, graphs, analytics, and sales data.</p>
+                        <div class="form-grid">
+                            <select id="newCategory">
+                                <option value="donuts">Donuts</option>
+                                <option value="beverages">Beverages</option>
+                                <option value="bundles">Bundles</option>
+                            </select>
+                            <input type="text" id="newName" placeholder="Product name">
+                            <input type="number" id="newPrice" placeholder="Price">
+                            <input type="number" id="newStock" placeholder="Stock">
+                            <input type="text" id="newImage" placeholder="Image URL">
+                        </div>
+                        <button class="btn-new btn-green" style="margin-top:10px;" onclick="addProduct()">Add Product</button>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Inventory Control</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Pic</th>
+                                    <th>Item</th>
+                                    <th>Category</th>
+                                    <th>Price</th>
+                                    <th>Stock</th>
+                                    <th>Add Stock</th>
+                                    <th>Image URL</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventoryTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Sales History</h3>
+                        <div class="sales-history">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Date/Time</th>
+                                        <th>Items</th>
+                                        <th>Discount</th>
+                                        <th>Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="salesHistoryBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="panel">
+                        <h3 style="color:var(--dunkin-blue)">Inventory Bar Graph</h3>
+                        <p style="font-size:.85rem; color:#666;">Shows current stock per product.</p>
+                        <div id="inventoryGraph" class="graph-wrap"></div>
+                    </div>
+
+                    <div class="panel">
+                        <h3 style="color:var(--dunkin-pink)">Sales Pie Chart</h3>
+                        <p style="font-size:.85rem; color:#666;">Shows sales share per product.</p>
+                        <div id="pieChartBox" class="pie-wrap"></div>
+                    </div>
+
+                    <div class="panel">
+                        <h3 style="color:var(--dunkin-orange)">Pareto Chart</h3>
+                        <p style="font-size:.85rem; color:#666;">Highest to lowest sold products with cumulative percentage.</p>
+                        <div id="paretoGraph" class="graph-wrap"></div>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Top Selling Products</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Product</th>
+                                    <th>Sold</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rankingTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <aside class="cart-sidebar" id="cartSection">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0">Order</h3>
+            <button class="btn-new" onclick="createNewOrder()">New Order</button>
+        </div>
+
+        <div id="cartItems" class="cart-items"></div>
+
+        <div class="payment-box">
+            <div class="payment-row">
+                <span>Subtotal:</span>
+                <strong>₱<span id="subtotalDisplay">0</span></strong>
+            </div>
+
+            <div class="payment-row">
+                <span>Discount:</span>
+                <select id="discountSelect" onchange="updateCartUI()">
+                    <option value="0">No Discount</option>
+                    <option value="5">Promo 5%</option>
+                    <option value="10">Promo 10%</option>
+                    <option value="20">Senior/PWD 20%</option>
+                </select>
+            </div>
+
+            <div class="payment-row">
+                <span>Discount Amount:</span>
+                <strong style="color:var(--red)">-₱<span id="discountDisplay">0</span></strong>
+            </div>
+
+            <div class="payment-row" style="font-size:1.35rem; font-weight:900; color:var(--dunkin-pink);">
+                <span>TOTAL:</span>
+                <span>₱<span id="totalDisplay">0</span></span>
+            </div>
+
+            <div class="payment-row">
+                <span>Cash:</span>
+                <input type="number" id="cashInput" oninput="updateChange()">
+            </div>
+
+            <div class="payment-row" style="font-weight:bold; color:green;">
+                <span>Change:</span>
+                <span>₱<span id="changeDisplay">0</span></span>
+            </div>
+        </div>
+
+        <button class="btn-pay" onclick="processCheckout()">PLACE ORDER</button>
+        <button id="printBtn" class="btn-print" onclick="printReceipt()">PRINT RECEIPT</button>
+        <div id="receiptBox" class="receipt"></div>
+    </aside>
+</div>
+
+<script>
+    const lowStockLimit = 5;
+
+    const defaultImage = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+            <rect width="100%" height="100%" fill="#fff5f8"/>
+            <circle cx="150" cy="100" r="55" fill="#ff6719"/>
+            <circle cx="150" cy="100" r="22" fill="#fff5f8"/>
+            <text x="50%" y="88%" text-anchor="middle" font-size="22" font-family="Arial" fill="#da1884" font-weight="bold">DUNKIN'</text>
+        </svg>
+    `);
+
+    const defaultInventory = {
+       donuts: [
+            
+    {id:1, name:'Choco Butternut', price:33, stock:50, sold:0, image:'images/choco-butternut.png'},
+
+    {id:2, name:'Boston Kreme', price:44, stock:40, sold:0, image:'images/boston-kreme.png'},
+
+    {id:3, name:'Strawberry Filled', price:44, stock:30, sold:0, image:'images/strawberry-filled.png'},
+
+    {id:4, name:'Bavarian Filled', price:44, stock:30, sold:0, image:'images/bavarian-filled.png'},
+
+    {id:5, name:'Glazed Donut', price:33, stock:60, sold:0, image:'images/glazed-donut.png'},
+
+    {id:6, name:'Chocolate Glazed', price:33, stock:55, sold:0, image:'images/chocolate-glazed.png'},
+
+    {id:7, name:'Ube Dipped', price:44, stock:35, sold:0, image:'images/ube-dipped.png'},
+
+    {id:8, name:'Double Choco', price:44, stock:40, sold:0, image:'images/double-choco.png'},
+
+    {id:9, name:'Sugar Raised', price:33, stock:50, sold:0, image:'images/sugar-raised.png'},
+
+    {id:10, name:'Old-Fashioned', price:33, stock:45, sold:0, image:'images/old-fashioned.png'},
+
+    {id:11, name:'Butternut', price:33, stock:50, sold:0, image:'images/butternut.png'},
+
+    {id:12, name:'Plain', price:33, stock:50, sold:0, image:'images/plain.png'}
+],
+        beverages: [
+
+    {id:21, name:'Hot Brew S', price:80, stock:80, sold:0, image:'images/hot-brew-s.png'},
+
+    {id:22, name:'Hot Brew M', price:95, stock:75, sold:0, image:'images/hot-brew-m.png'},
+
+    {id:23, name:'Hot Brew L', price:110, stock:70, sold:0, image:'images/hot-brew-l.png'},
+
+    {id:24, name:'Spanish Latte', price:120, stock:60, sold:0, image:'images/spanish-latte.png'},
+
+    {id:25, name:'Cappuccino', price:115, stock:60, sold:0, image:'images/cappuccino.png'},
+
+    {id:26, name:'Espresso Shot', price:75, stock:80, sold:0, image:'images/espresso-shot.png'},
+
+    {id:27, name:'Iced Coffee S', price:90, stock:75, sold:0, image:'images/iced-coffee-s.png'},
+
+    {id:28, name:'Iced Coffee M', price:105, stock:75, sold:0, image:'images/iced-coffee-m.png'},
+
+    {id:29, name:'Iced Coffee XL', price:120, stock:65, sold:0, image:'images/iced-coffee-xl.png'},
+
+    {id:30, name:'Iced Latte', price:125, stock:60, sold:0, image:'images/iced-latte.png'},
+
+    {id:31, name:'Choco Milkshake', price:130, stock:50, sold:0, image:'images/choco-milkshake.png'},
+
+    {id:32, name:'Caramel Macchiato', price:135, stock:55, sold:0, image:'images/caramel-macchiato.png'}
+
+
+        ],
+       bundles: [
+
+{id:41, name:'Delights', price:420, stock:20, sold:0, image:'images/delights.png'},
+
+{id:42, name:'Famous', price:450, stock:18, sold:0, image:'images/famous.png'},
+
+{id:43, name:'Supreme', price:615, stock:15, sold:0, image:'images/supreme.png'},
+
+{id:44, name:'Awesome', price:605, stock:15, sold:0, image:'images/awesome.png'},
+
+{id:45, name:'Ultimate', price:750, stock:12, sold:0, image:'images/ultimate.png'},
+
+{id:46, name:'Coffee & Donut', price:150, stock:50, sold:0, image:'images/coffee-donut.png'},
+
+{id:47, name:'Coffee & Sandwich', price:180, stock:40, sold:0, image:'images/coffee-sandwich.png'},
+
+{id:48, name:'Milkshake & Donut', price:160, stock:35, sold:0, image:'images/milkshake-donut.png'},
+
+{id:49, name:'Classic Munchkins (40pcs)', price:338, stock:30, sold:0, image:'images/classic-munchkins.png'},
+
+{id:50, name:'Premium Munchkins (40pcs)', price:505, stock:20, sold:0, image:'images/premium-munchkins.png'}
+    ]
+    };
+
+    let inventory = JSON.parse(localStorage.getItem('dInv_print_report_v1')) || defaultInventory;
+    let totalSales = parseFloat(localStorage.getItem('dSales_print_report_v1')) || 0;
+    let orderCount = parseInt(localStorage.getItem('dOrd_print_report_v1')) || 0;
+    let salesHistory = JSON.parse(localStorage.getItem('dHistory_print_report_v1')) || [];
+    let cart = [];
+    let currentTab = 'donuts';
+    let lastReceipt = '';
+
+    function login() {
+        const user = document.getElementById('username').value.trim().toLowerCase();
+        const pass = document.getElementById('password').value.trim();
+
+        if ((user === 'admin' || user === 'cashier') && pass !== '') {
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('userDisplay').innerText = `Role: ${user.toUpperCase()}`;
+            const main = document.getElementById('mainContainer');
+
+            if (user === 'admin') {
+                main.classList.add('admin-mode');
+                document.getElementById('cartSection').style.display = 'none';
+                document.getElementById('cashierMenu').style.display = 'none';
+                document.getElementById('adminDashboard').style.display = 'block';
+                updateAdminDashboard();
+            } else {
+                main.classList.remove('admin-mode');
+                document.getElementById('cartSection').style.display = 'flex';
+                document.getElementById('cashierMenu').style.display = 'block';
+                document.getElementById('adminDashboard').style.display = 'none';
+                showTab('donuts');
+            }
+        } else {
+            alert('Username: admin or cashier. Password: any text.');
+        }
+    }
+
+    function logout() { location.reload(); }
+
+    function getAllProducts() {
+        let all = [];
+        for (let cat in inventory) {
+            inventory[cat].forEach(p => all.push({...p, category: cat}));
+        }
+        return all;
+    }
+
+    function findProduct(id) {
+        for (let cat in inventory) {
+            const p = inventory[cat].find(i => i.id === id);
+            if (p) return {product: p, category: cat};
+        }
+        return null;
+    }
+
+    function showTab(cat) {
+        currentTab = cat;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.toggle('active', b.innerText.toLowerCase() === cat);
+        });
+
+        const grid = document.getElementById('productGrid');
+        grid.innerHTML = inventory[cat].map(p => `
+            <div class="product-card" onclick="addToCart(${p.id})">
+                <img src="${p.image || defaultImage}" class="product-img" onerror="this.src='${defaultImage}'">
+                <div class="product-name">${p.name}</div>
+                <div class="price">₱${p.price}</div>
+                <small class="${p.stock <= lowStockLimit ? 'stock-low' : 'stock-ok'}">
+                    Stock: ${p.stock} ${p.stock <= lowStockLimit ? '⚠ LOW' : ''}
+                </small>
+            </div>
+        `).join('');
+    }
+
+    function addToCart(id) {
+        const found = findProduct(id);
+        if (!found) return;
+
+        const p = found.product;
+        const item = cart.find(i => i.id === id);
+
+        if (item) {
+            if (item.qty >= p.stock) return alert('No more stock available!');
+            item.qty++;
+        } else {
+            if (p.stock <= 0) return alert('Out of stock!');
+            cart.push({id: p.id, name: p.name, price: p.price, qty: 1});
+        }
+
+        updateCartUI();
+    }
+
+    function changeQty(id, amount) {
+        const item = cart.find(i => i.id === id);
+        if (!item) return;
+
+        const found = findProduct(id);
+        if (!found) return;
+
+        item.qty += amount;
+
+        if (item.qty <= 0) {
+            cart = cart.filter(i => i.id !== id);
+        } else if (item.qty > found.product.stock) {
+            item.qty = found.product.stock;
+            alert('Maximum stock reached!');
+        }
+
+        updateCartUI();
+    }
+
+    function removeCartItem(id) {
+        cart = cart.filter(i => i.id !== id);
+        updateCartUI();
+    }
+
+    function computeTotals() {
+        const subtotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+        const discountRate = parseFloat(document.getElementById('discountSelect').value) || 0;
+        const discountAmount = subtotal * (discountRate / 100);
+        const total = subtotal - discountAmount;
+        return {subtotal, discountRate, discountAmount, total};
+    }
+
+    function updateCartUI() {
+        const div = document.getElementById('cartItems');
+
+        if (cart.length === 0) {
+            div.innerHTML = '<p style="color:#777; text-align:center;">No item selected.</p>';
+        } else {
+            div.innerHTML = cart.map(i => `
+                <div class="cart-row">
+                    <div>
+                        <strong>${i.name}</strong><br>
+                        <small>₱${i.price} x ${i.qty}</small>
+                        <div class="cart-actions">
+                            <button class="btn-small" onclick="changeQty(${i.id}, -1)">−</button>
+                            <button class="btn-small" onclick="changeQty(${i.id}, 1)">+</button>
+                            <button class="btn-small btn-danger" onclick="removeCartItem(${i.id})">Remove</button>
+                        </div>
+                    </div>
+                    <strong>₱${(i.price * i.qty).toLocaleString()}</strong>
+                </div>
+            `).join('');
+        }
+
+        const totals = computeTotals();
+        document.getElementById('subtotalDisplay').innerText = totals.subtotal.toLocaleString(undefined, {maximumFractionDigits:2});
+        document.getElementById('discountDisplay').innerText = totals.discountAmount.toLocaleString(undefined, {maximumFractionDigits:2});
+        document.getElementById('totalDisplay').innerText = totals.total.toLocaleString(undefined, {maximumFractionDigits:2});
+        updateChange();
+    }
+
+    function updateChange() {
+        const totals = computeTotals();
+        const cash = parseFloat(document.getElementById('cashInput').value) || 0;
+        document.getElementById('changeDisplay').innerText = Math.max(0, cash - totals.total).toLocaleString(undefined, {maximumFractionDigits:2});
+    }
+
+    function processCheckout() {
+        const totals = computeTotals();
+        const cash = parseFloat(document.getElementById('cashInput').value) || 0;
+
+        if (cart.length === 0) return alert('No order yet!');
+        if (cash < totals.total) return alert('Insufficient cash!');
+
+        cart.forEach(cItem => {
+            const found = findProduct(cItem.id);
+            if (found) {
+                found.product.stock -= cItem.qty;
+                found.product.sold += cItem.qty;
+            }
+        });
+
+        totalSales += totals.total;
+        orderCount++;
+
+        const record = {
+            date: new Date().toLocaleString(),
+            items: cart.map(i => `${i.qty}x ${i.name}`).join(', '),
+            subtotal: totals.subtotal,
+            discountRate: totals.discountRate,
+            discountAmount: totals.discountAmount,
+            total: totals.total,
+            cash: cash,
+            change: cash - totals.total
+        };
+
+        salesHistory.unshift(record);
+        salesHistory = salesHistory.slice(0, 100);
+
+        saveData();
+        showReceipt(record);
+        alert('Order Success! Inventory and analytics updated.');
+        createNewOrder(false);
+        showTab(currentTab);
+    }
+
+    function showReceipt(record) {
+        lastReceipt =
+`DUNKIN' POS RECEIPT
+------------------------------
+Date: ${record.date}
+
+ITEMS:
+${record.items}
+
+------------------------------
+Subtotal: ₱${record.subtotal.toFixed(2)}
+Discount (${record.discountRate}%): -₱${record.discountAmount.toFixed(2)}
+TOTAL: ₱${record.total.toFixed(2)}
+Cash: ₱${record.cash.toFixed(2)}
+Change: ₱${record.change.toFixed(2)}
+------------------------------
+Thank you!`;
+
+        const box = document.getElementById('receiptBox');
+        box.style.display = 'block';
+        box.innerText = lastReceipt;
+        document.getElementById('printBtn').style.display = 'block';
+    }
+
+    function printReceipt() {
+        if (!lastReceipt) return alert('No receipt to print.');
+        document.body.classList.add('print-receipt');
+        window.print();
+        document.body.classList.remove('print-receipt');
+    }
+
+    function printAnalyticsReport() {
+        updateAdminDashboard();
+        document.getElementById('reportDate').innerText = 'Generated: ' + new Date().toLocaleString();
+        document.body.classList.add('print-report');
+        window.print();
+        document.body.classList.remove('print-report');
+    }
+
+    function createNewOrder(hideReceipt = true) {
+        cart = [];
+        document.getElementById('cashInput').value = '';
+        document.getElementById('discountSelect').value = '0';
+        if (hideReceipt) {
+            document.getElementById('receiptBox').style.display = 'none';
+            document.getElementById('printBtn').style.display = 'none';
+            lastReceipt = '';
+        }
+        updateCartUI();
+    }
+
+    function updateAdminDashboard() {
+        const allProducts = getAllProducts();
+        const totalItemsSold = allProducts.reduce((s, p) => s + (p.sold || 0), 0);
+        const lowStockItems = allProducts.filter(p => p.stock <= lowStockLimit);
+
+        document.getElementById('reportDate').innerText = 'Generated: ' + new Date().toLocaleString();
+        document.getElementById('salesDisplay').innerText = totalSales.toLocaleString(undefined, {maximumFractionDigits:2});
+        document.getElementById('ordersDisplay').innerText = orderCount;
+        document.getElementById('itemsSoldDisplay').innerText = totalItemsSold;
+        document.getElementById('lowStockDisplay').innerText = lowStockItems.length;
+
+        const alertBox = document.getElementById('lowStockAlert');
+        if (lowStockItems.length > 0) {
+            alertBox.style.display = 'block';
+            alertBox.innerText = `⚠ Low Stock Alert: ${lowStockItems.map(p => `${p.name} (${p.stock})`).join(', ')}`;
+        } else {
+            alertBox.style.display = 'none';
+            alertBox.innerText = '';
+        }
+
+        let invHtml = '';
+        allProducts.forEach(p => {
+            invHtml += `
+                <tr>
+                    <td><img class="mini-img" src="${p.image || defaultImage}" onerror="this.src='${defaultImage}'"></td>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${p.category}</td>
+                    <td><input type="number" id="price-${p.id}" value="${p.price}"></td>
+                    <td style="font-weight:bold; color:${p.stock <= lowStockLimit ? 'var(--red)' : 'black'}">
+                        ${p.stock} ${p.stock <= lowStockLimit ? '⚠' : ''}
+                    </td>
+                    <td><input type="number" id="add-${p.id}" placeholder="0"></td>
+                    <td><input type="text" id="img-${p.id}" value="${p.image || ''}"></td>
+                    <td>
+                        <button class="btn-small btn-green" onclick="saveProductEdit(${p.id})">Save</button>
+                        <button class="btn-small btn-orange" onclick="addStock(${p.id})">Add</button>
+                        <button class="btn-small btn-danger" onclick="deleteProduct(${p.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+        document.getElementById('inventoryTableBody').innerHTML = invHtml;
+
+        updateGraphs(allProducts);
+        updateRanking(allProducts);
+        updateSalesHistoryTable();
+    }
+
+    function updateGraphs(allProducts) {
+        const colors = ['#ff6719', '#da1884', '#007bff', '#198754', '#ffc107', '#6f42c1', '#20c997', '#fd7e14', '#dc3545', '#0dcaf0'];
+
+        const maxStock = Math.max(...allProducts.map(p => p.stock), 1);
+        const soldProducts = allProducts.filter(p => (p.sold || 0) > 0);
+        const totalSold = soldProducts.reduce((s, p) => s + (p.sold || 0), 0);
+
+        document.getElementById('inventoryGraph').innerHTML = allProducts.map(p => {
+            const width = Math.max(3, (p.stock / maxStock) * 100);
+            return `
+                <div class="bar-row">
+                    <div title="${p.name}">${shortName(p.name)}</div>
+                    <div class="bar-bg"><div class="bar inventory" style="width:${width}%"></div></div>
+                    <strong>${p.stock}</strong>
+                </div>
+            `;
+        }).join('');
+
+        const pieBox = document.getElementById('pieChartBox');
+        if (soldProducts.length === 0 || totalSold === 0) {
+            pieBox.innerHTML = '<p style="color:#777;text-align:center;">No sales data yet.</p>';
+        } else {
+            let currentDeg = 0;
+            let gradientParts = [];
+            let legendHtml = '';
+
+            soldProducts.forEach((p, index) => {
+                const percent = ((p.sold || 0) / totalSold) * 100;
+                const degrees = (percent / 100) * 360;
+                const color = colors[index % colors.length];
+
+                gradientParts.push(`${color} ${currentDeg}deg ${currentDeg + degrees}deg`);
+                currentDeg += degrees;
+
+                legendHtml += `
+                    <div class="legend-row">
+                        <span class="legend-color" style="background:${color}"></span>
+                        <span>${shortName(p.name)}</span>
+                        <strong>${percent.toFixed(1)}%</strong>
+                    </div>
+                `;
+            });
+
+            pieBox.innerHTML = `
+                <div class="pie-chart" style="background: conic-gradient(${gradientParts.join(', ')});"></div>
+                <div class="pie-legend">${legendHtml}</div>
+            `;
+        }
+
+        const sortedSold = [...allProducts].sort((a, b) => (b.sold || 0) - (a.sold || 0));
+        const maxSold = Math.max(...sortedSold.map(p => p.sold || 0), 1);
+        let cumulative = 0;
+
+        document.getElementById('paretoGraph').innerHTML = sortedSold.map((p) => {
+            const sold = p.sold || 0;
+            cumulative += sold;
+            const barWidth = Math.max(3, (sold / maxSold) * 100);
+            const cumulativePercent = totalSold > 0 ? (cumulative / totalSold) * 100 : 0;
+
+            return `
+                <div class="pareto-row">
+                    <div title="${p.name}">${shortName(p.name)}</div>
+                    <div class="pareto-bg">
+                        <div class="pareto-bar" style="width:${barWidth}%"></div>
+                    </div>
+                    <span class="pareto-percent">${sold} | ${cumulativePercent.toFixed(0)}%</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function updateRanking(allProducts) {
+        const sorted = [...allProducts].sort((a, b) => (b.sold || 0) - (a.sold || 0));
+        document.getElementById('rankingTableBody').innerHTML = sorted.map((p, index) => `
+            <tr>
+                <td>${index + 1}</td>
+                <td>${p.name}</td>
+                <td style="font-weight:bold; color:var(--dunkin-pink);">${p.sold || 0}</td>
+            </tr>
+        `).join('');
+    }
+
+    function updateSalesHistoryTable() {
+        const body = document.getElementById('salesHistoryBody');
+
+        if (salesHistory.length === 0) {
+            body.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#777;">No sales yet.</td></tr>`;
+            return;
+        }
+
+        body.innerHTML = salesHistory.map(r => `
+            <tr>
+                <td>${r.date}</td>
+                <td>${r.items}</td>
+                <td>${r.discountRate}% / ₱${Number(r.discountAmount).toFixed(2)}</td>
+                <td><strong>₱${Number(r.total).toFixed(2)}</strong></td>
+            </tr>
+        `).join('');
+    }
+
+    function saveProductEdit(id) {
+        const found = findProduct(id);
+        if (!found) return;
+
+        const newPrice = parseFloat(document.getElementById(`price-${id}`).value);
+        const newImage = document.getElementById(`img-${id}`).value.trim();
+
+        if (isNaN(newPrice) || newPrice <= 0) return alert('Invalid price!');
+
+        found.product.price = newPrice;
+        found.product.image = newImage || defaultImage;
+
+        saveData();
+        updateAdminDashboard();
+        alert('Product updated and reflected in data.');
+    }
+
+    function addStock(id) {
+        const found = findProduct(id);
+        if (!found) return;
+
+        const input = document.getElementById(`add-${id}`);
+        const amount = parseInt(input.value) || 0;
+
+        if (amount <= 0) return alert('Enter valid stock amount.');
+
+        found.product.stock += amount;
+        input.value = '';
+
+        saveData();
+        updateAdminDashboard();
+    }
+
+    function addProduct() {
+        const category = document.getElementById('newCategory').value;
+        const name = document.getElementById('newName').value.trim();
+        const price = parseFloat(document.getElementById('newPrice').value);
+        const stock = parseInt(document.getElementById('newStock').value);
+        const image = document.getElementById('newImage').value.trim();
+
+        if (!name || isNaN(price) || price <= 0 || isNaN(stock) || stock < 0) {
+            return alert('Please complete product name, price, and stock.');
+        }
+
+        const ids = getAllProducts().map(p => p.id);
+        const newId = ids.length ? Math.max(...ids) + 1 : 1;
+
+        inventory[category].push({
+            id: newId,
+            name,
+            price,
+            stock,
+            sold: 0,
+            image: image || defaultImage
+        });
+
+        document.getElementById('newName').value = '';
+        document.getElementById('newPrice').value = '';
+        document.getElementById('newStock').value = '';
+        document.getElementById('newImage').value = '';
+
+        saveData();
+        updateAdminDashboard();
+        alert('New product added and will appear in POS menu and data analytics.');
+    }
+
+    function deleteProduct(id) {
+        if (!confirm('Delete this product?')) return;
+
+        for (let cat in inventory) {
+            inventory[cat] = inventory[cat].filter(p => p.id !== id);
+        }
+
+        saveData();
+        updateAdminDashboard();
+    }
+
+    function shortName(name) {
+        return name.length > 18 ? name.substring(0, 18) + '...' : name;
+    }
+
+    function saveData() {
+        localStorage.setItem('dInv_print_report_v1', JSON.stringify(inventory));
+        localStorage.setItem('dSales_print_report_v1', totalSales);
+        localStorage.setItem('dOrd_print_report_v1', orderCount);
+        localStorage.setItem('dHistory_print_report_v1', JSON.stringify(salesHistory));
+    }
+
+    updateCartUI();
+</script>
+</body>
+</html>
